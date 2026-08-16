@@ -1,10 +1,10 @@
+import argparse
 import torch
 from dataset.dataloader import get_dataloaders
 import numpy as np
 import time
 
-def test():
-    data_dir = '/Users/user/Downloads/ai4mars-dataset-merged-0.1'
+def test(data_dir):
     print("Initializing dataloaders...")
     start = time.time()
     loaders = get_dataloaders(
@@ -34,4 +34,8 @@ def test():
     print("Test passed successfully!")
 
 if __name__ == '__main__':
-    test()
+    parser = argparse.ArgumentParser(description="Test AI4MARS Dataloaders")
+    parser.add_argument("--data_dir", type=str, required=True, help="Path to AI4MARS dataset root")
+    args = parser.parse_args()
+    
+    test(args.data_dir)

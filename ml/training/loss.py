@@ -48,11 +48,29 @@ class SemanticSegmentationLoss(nn.Module):
     CrossEntropy provides stable gradients, while Dice Loss directly optimizes IoU 
     and handles class imbalance.
     """
-    def __init__(self, num_classes=4, ignore_index=255, dice_weight=0.5):
+    def __init__(self, num_classes=4, ignore_index=255, dice_weight=0.5, freqs=None):
         super().__init__()
-        self.ce_loss = nn.CrossEntropyLoss(ignore_index=ignore_index)
+        self.ignore_index = ignore_index
         self.dice_loss = DiceLoss(num_classes=num_classes, ignore_index=ignore_index)
         self.dice_weight = dice_weight
+        
+        # Default pixel frequencies for AI4MARS (Soil, Bedrock, Sand, Big Rock)
+        if freqs is None:
+            freqs = [0.20690, 0.27670, 0.06686, 0.00512]
+            
+        freqs_tensor = torch.tensor(freqs, dtype=torch.float32)
+        # Inverse-square-root frequency weighting
+        weights = 1.0 / torch.sqrt(freqs_tensor)
+        # Normalize weights so their mean is 1.0
+        weights = weights / weights.mean()
+        
+        # CrossEntropyLoss automatically registers `weight` as a buffer
+        self.ce_loss = nn.CrossEntropyLoss(weight=weights, ignore_index=ignore_index)
+
+    @property
+    def class_weights(self):
+        """Exposes the internal class weights cleanly so train.py doesn't depend on ce_loss."""
+        return self.ce_loss.weight
         
     def forward(self, logits, targets):
         ce = self.ce_loss(logits, targets)
